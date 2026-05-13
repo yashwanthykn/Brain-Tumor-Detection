@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tumor Detection - Precision and Recall Implementation</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.5;
+            color: #333;
+        }
+        
+        #pdf-content {
+            padding: 40px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        h2 {
+            font-size: 18px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+        }
+        
+        h3 {
+            font-size: 14px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+        }
+        
+        p {
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+        
+        pre {
+            background-color: #f5f5f5;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 11px;
+            line-height: 1.4;
+            margin: 10px 0;
+            border-left: 3px solid #333;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 11px;
+        }
+        
+        table th, table td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+        
+        table th {
+            background-color: #f0f0f0;
+            font-weight: bold;
+        }
+        
+        .page-break {
+            page-break-after: always;
+        }
+        
+        .note {
+            background-color: #fffacd;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 3px solid #ff9800;
+            font-size: 11px;
+        }
+        
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div id="pdf-content">
+        <h1>Tumor Detection Model - Precision and Recall Implementation</h1>
+        <p>Complete guide for adding precision and recall metrics to your CNN tumor detection model</p>
+
+        <div class="page-break"></div>
+
+        <h2>1. Why Precision and Recall Matter</h2>
+        <p>In tumor detection:</p>
+        <p><strong>False Negative (Missing Tumor):</strong> Model says "No Tumor" but patient has one → Patient dies without treatment</p>
+        <p><strong>False Positive (False Alarm):</strong> Model says "Tumor" but patient is healthy → Patient gets extra tests</p>
+        <p>Missing a tumor is catastrophic. False alarms are acceptable. Therefore, prioritize HIGH RECALL.</p>
+
+        <h2>2. Key Metrics</h2>
+        <p><strong>Precision = TP / (TP + FP)</strong></p>
+        <p>When model predicts "Tumor", how often is it correct?</p>
+        <p><strong>Recall = TP / (TP + FN)</strong></p>
+        <p>Of all patients with tumors, how many did model catch?</p>
+        <p><strong>F1-Score = 2 × (Precision × Recall) / (Precision + Recall)</strong></p>
+        <p>Harmonic mean of precision and recall</p>
+
+        <h2>3. Step 1: Update Model Compilation</h2>
+        <pre>from sklearn.metrics import precision_score, recall_score
+from sklearn.metrics import confusion_matrix, classification_report
+from tensorflow.keras.metrics import Precision, Recall
+
+model.compile(
+    optimizer=Adam(learning_rate=3e-4),
+    loss='binary_crossentropy',
+    metrics=['accuracy', Precision(), Recall()]
+)
+
+model.summary()</pre>
+
+        <h2>4. Step 2: Train Model</h2>
+        <pre>reduce_lr = tf.keras.callbacks.ReduceLROnPlateau(
+    monitor='val_loss',
+    factor=0.5,
+    patience=3,
+    verbose=1,
+    min_lr=1e-7,
+    mode='min'
+)
+
+early_stop = tf.keras.callbacks.EarlyStopping(
+    monitor='val_loss',
+    patience=10,
+    restore_best_weights=True,
+)
+
+history = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=40,
+    callbacks=[reduce_lr, early_stop]
+)</pre>
+
+        <p><strong>Output now includes:</strong></p>
+        <pre>Epoch 1/40
+6/6 ━━━━━━━━━━━━━━━━━━━━ 9s 914ms/step
+- accuracy: 0.5746
+- loss: 0.8269
+- precision: 0.6234
+- recall: 0.7823
+- val_accuracy: 0.7500
+- val_loss: 0.6187
+- val_precision: 0.7456
+- val_recall: 0.8234</pre>
+
+        <div class="page-break"></div>
+
+        <h2>5. Step 3: Evaluate on Test Set</h2>
+        <pre>test_loss, test_accuracy, test_precision, test_recall = model.evaluate(test_ds)
+
+print(f'Test Accuracy: {test_accuracy:.4f}')
+print(f'Test Loss: {test_loss:.4f}')
+print(f'Test Precision: {test_precision:.4f}')
+print(f'Test Recall: {test_recall:.4f}')
+
+f1_score = 2 * (test_precision * test_recall) / (test_precision + test_recall)
+print(f'Test F1-Score: {f1_score:.4f}')
+
+print("\n" + "="*60)
+print("INTERPRETATION FOR TUMOR DETECTION:")
+print("="*60)
+print(f"Precision {test_precision:.2%}: When model says 'TUMOR', it's right {test_precision:.0%} of time")
+print(f"Recall {test_recall:.2%}: Of all actual tumors, model catches {test_recall:.0%}")
+print(f"\nFocus on RECALL: Higher recall = fewer missed tumors = lives saved")</pre>
+
+        <p><strong>Expected Output:</strong></p>
+        <pre>Test Accuracy: 0.8000
+Test Loss: 0.4459
+Test Precision: 0.8571
+Test Recall: 0.7500
+Test F1-Score: 0.8000
+
+============================================================
+INTERPRETATION FOR TUMOR DETECTION:
+============================================================
+Precision 85.71%: When model says 'TUMOR', it's right 85% of time
+Recall 75.00%: Of all actual tumors, model catches 75%
+
+Focus on RECALL: Higher recall = fewer missed tumors = lives saved</pre>
+
+        <h2>6. Step 4: Calculate Confusion Matrix</h2>
+        <pre>import numpy as np
+from sklearn.metrics import confusion_matrix
+
+y_pred_probs = model.predict(test_ds)
+y_pred = (y_pred_probs > 0.5).astype(int).flatten()
+
+y_true = []
+for images, labels in test_ds:
+    y_true.extend(labels.numpy())
+y_true = np.array(y_true).astype(int).flatten()
+
+cm = confusion_matrix(y_true, y_pred)
+tn, fp, fn, tp = cm.ravel()
+
+print("\nConfusion Matrix:")
+print(cm)
+print(f"\nTrue Positives (TP): {tp}")
+print(f"False Positives (FP): {fp}")
+print(f"False Negatives (FN): {fn}")
+print(f"True Negatives (TN): {tn}")
+
+precision_manual = tp / (tp + fp) if (tp + fp) > 0 else 0
+recall_manual = tp / (tp + fn) if (tp + fn) > 0 else 0
+f1_manual = 2 * (precision_manual * recall_manual) / (precision_manual + recall_manual) if (precision_manual + recall_manual) > 0 else 0
+
+print("\n" + "="*60)
+print("DETAILED METRICS:")
+print("="*60)
+print(f"Precision = TP / (TP + FP) = {tp} / ({tp} + {fp}) = {precision_manual:.4f}")
+print(f"Recall = TP / (TP + FN) = {tp} / ({tp} + {fn}) = {recall_manual:.4f}")
+print(f"F1-Score = {f1_manual:.4f}")
+
+print("\n" + "="*60)
+print("MEDICAL INTERPRETATION:")
+print("="*60)
+print(f"Out of {tp + fn} actual tumors:")
+print(f"  Correctly detected: {tp} ({recall_manual:.0%})")
+print(f"  Missed (False Negatives): {fn} - DANGEROUS!")
+print(f"\nOut of {tp + fp} predicted tumors:")
+print(f"  Actually had tumor: {tp}")
+print(f"  False alarm (no tumor): {fp}")</pre>
+
+        <div class="page-break"></div>
+
+        <h2>7. Step 5: Classification Report</h2>
+        <pre>from sklearn.metrics import classification_report
+
+print("\nDETAILED CLASSIFICATION REPORT:")
+print(classification_report(y_true, y_pred, 
+                          target_names=['No Tumor', 'Tumor']))</pre>
+
+        <p><strong>Example Output:</strong></p>
+        <pre>              precision    recall  f1-score   support
+
+    No Tumor       0.83      0.89      0.86        45
+       Tumor       0.86      0.75      0.80        20
+
+    accuracy                           0.85        65
+   macro avg       0.84      0.82      0.83        65
+weighted avg       0.85      0.85      0.85        65</pre>
+
+        <h2>8. Step 6: Visualize Precision and Recall</h2>
+        <pre>import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+axes[0].plot(history.history['precision'], label='Train Precision', marker='o')
+axes[0].plot(history.history['val_precision'], label='Validation Precision', marker='s')
+axes[0].set_title('Model Precision Over Epochs')
+axes[0].set_xlabel('Epoch')
+axes[0].set_ylabel('Precision')
+axes[0].legend()
+axes[0].grid(True)
+
+axes[1].plot(history.history['recall'], label='Train Recall', marker='o')
+axes[1].plot(history.history['val_recall'], label='Validation Recall', marker='s')
+axes[1].set_title('Model Recall Over Epochs')
+axes[1].set_xlabel('Epoch')
+axes[1].set_ylabel('Recall')
+axes[1].legend()
+axes[1].grid(True)
+
+plt.tight_layout()
+plt.show()</pre>
+
+        <h2>9. Step 7: Confusion Matrix Visualization</h2>
+        <pre>import seaborn as sns
+
+plt.figure(figsize=(8, 6))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', cbar=True,
+            xticklabels=['No Tumor', 'Tumor'],
+            yticklabels=['No Tumor', 'Tumor'])
+plt.title('Confusion Matrix - Tumor Detection')
+plt.ylabel('True Label')
+plt.xlabel('Predicted Label')
+plt.tight_layout()
+plt.show()</pre>
+
+        <div class="page-break"></div>
+
+        <h2>10. Step 8: Optimize Threshold for Better Recall</h2>
+        <pre>thresholds = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+
+print("\n" + "="*70)
+print("THRESHOLD COMPARISON:")
+print("="*70)
+print(f"{'Threshold':<12} {'Precision':<12} {'Recall':<12} {'F1-Score':<12}")
+print("-" * 70)
+
+for threshold in thresholds:
+    y_pred_thresh = (y_pred_probs > threshold).astype(int).flatten()
+    
+    precision_t = precision_score(y_true, y_pred_thresh, zero_division=0)
+    recall_t = recall_score(y_true, y_pred_thresh, zero_division=0)
+    f1_t = 2 * (precision_t * recall_t) / (precision_t + recall_t) if (precision_t + recall_t) > 0 else 0
+    
+    print(f"{threshold:<12.1f} {precision_t:<12.4f} {recall_t:<12.4f} {f1_t:<12.4f}")
+
+print("\nRECOMMENDATION:")
+print("For tumor detection, choose threshold that gives RECALL >= 0.95")
+print("Even if precision drops to 0.50 or lower, catching tumors is priority!")</pre>
+
+        <p><strong>Example Output:</strong></p>
+        <pre>======================================================================
+THRESHOLD COMPARISON:
+======================================================================
+Threshold    Precision    Recall       F1-Score
+----------------------------------------------------------------------
+0.2          0.6000       0.9500       0.7347
+0.3          0.6667       0.9000       0.7586
+0.4          0.7143       0.8500       0.7778
+0.5          0.8571       0.7500       0.8000
+0.6          0.9000       0.6500       0.7579
+0.7          1.0000       0.5000       0.6667
+
+RECOMMENDATION:
+For tumor detection, choose threshold that gives RECALL >= 0.95
+Even if precision drops to 0.50 or lower, catching tumors is priority!</pre>
+
+        <h2>11. Use Custom Threshold for Production</h2>
+        <pre>def predict_tumor_with_threshold(model, images, threshold):
+    """Make predictions with custom threshold"""
+    probabilities = model.predict(images)
+    predictions = (probabilities > threshold).astype(int)
+    return predictions
+
+best_threshold = 0.3
+predictions = predict_tumor_with_threshold(model, test_ds, best_threshold)
+print(f"Using threshold {best_threshold}, recall improved!")</pre>
+
+        <div class="page-break"></div>
+
+        <h2>12. Complete Integration Code</h2>
+        <pre>from sklearn.metrics import precision_score, recall_score
+from sklearn.metrics import confusion_matrix, classification_report
+from tensorflow.keras.metrics import Precision, Recall
+import seaborn as sns
+import matplotlib.pyplot as plt
+import numpy as np
+
+# COMPILE
+model.compile(
+    optimizer=Adam(learning_rate=3e-4),
+    loss='binary_crossentropy',
+    metrics=['accuracy', Precision(), Recall()]
+)
+
+# TRAIN
+history = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=40,
+    callbacks=[reduce_lr, early_stop]
+)
+
+# EVALUATE
+test_loss, test_acc, test_prec, test_rec = model.evaluate(test_ds)
+test_f1 = 2*(test_prec*test_rec)/(test_prec+test_rec)
+
+print(f'Accuracy: {test_acc:.4f}')
+print(f'Precision: {test_prec:.4f}')
+print(f'Recall: {test_rec:.4f}')
+print(f'F1-Score: {test_f1:.4f}')
+
+# CONFUSION MATRIX
+y_pred_probs = model.predict(test_ds)
+y_pred = (y_pred_probs > 0.5).astype(int).flatten()
+y_true = np.concatenate([y.numpy() for _, y in test_ds])
+
+cm = confusion_matrix(y_true, y_pred)
+print(f"\nConfusion Matrix:\n{cm}")
+
+# VISUALIZATION
+plt.figure(figsize=(8, 6))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
+            xticklabels=['No Tumor', 'Tumor'],
+            yticklabels=['No Tumor', 'Tumor'])
+plt.title('Confusion Matrix')
+plt.show()
+
+# THRESHOLD OPTIMIZATION
+print("\nThreshold Comparison:")
+for threshold in [0.3, 0.4, 0.5, 0.6]:
+    y_pred_t = (y_pred_probs > threshold).astype(int).flatten()
+    prec = precision_score(y_true, y_pred_t, zero_division=0)
+    rec = recall_score(y_true, y_pred_t, zero_division=0)
+    print(f"Threshold {threshold}: Precision={prec:.3f}, Recall={rec:.3f}")</pre>
+
+        <h2>13. Important Concepts</h2>
+        <table>
+            <tr>
+                <th>Metric</th>
+                <th>Formula</th>
+                <th>Meaning</th>
+                <th>Target for Tumors</th>
+            </tr>
+            <tr>
+                <td>Precision</td>
+                <td>TP / (TP + FP)</td>
+                <td>When I say "Tumor", am I correct?</td>
+                <td>0.60+ (acceptable)</td>
+            </tr>
+            <tr>
+                <td>Recall</td>
+                <td>TP / (TP + FN)</td>
+                <td>Of all tumors, did I find them?</td>
+                <td>0.95+ (critical)</td>
+            </tr>
+            <tr>
+                <td>F1-Score</td>
+                <td>2×(P×R)/(P+R)</td>
+                <td>Balance of precision and recall</td>
+                <td>0.85+ (good)</td>
+            </tr>
+            <tr>
+                <td>Accuracy</td>
+                <td>(TP+TN)/(All)</td>
+                <td>Overall correctness</td>
+                <td>0.80+ (good)</td>
+            </tr>
+        </table>
+
+        <h2>14. Key Takeaway</h2>
+        <p><strong>For tumor detection: Always prioritize HIGH RECALL over HIGH PRECISION</strong></p>
+        <p>Missing a tumor (False Negative) = Patient dies without treatment</p>
+        <p>False alarm (False Positive) = Patient gets extra tests and survives</p>
+        <p>Choose a threshold that gives Recall >= 0.95, even if Precision drops to 0.50 or lower.</p>
+
+        <div class="note">
+            <strong>Note:</strong> Target recall of 95%+ means catching 95% of all patients who actually have tumors. Accept that 30-40% of flagged cases may be false alarms - doctors will verify with additional tests.
+        </div>
+    </div>
+
+    <button onclick="generatePDF()">Download as PDF</button>
+
+    <script>
+        function generatePDF() {
+            const element = document.getElementById('pdf-content');
+            const opt = {
+                margin: 10,
+                filename: 'tumor_detection_precision_recall.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
+            };
+            html2pdf().set(opt).from(element).save();
+        }
+    </script>
+</body>
+</html>
